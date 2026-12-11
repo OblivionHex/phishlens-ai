@@ -58,6 +58,39 @@ function incrementMeta(key, amount = 1) {
   return updated;
 }
 
+// Post-processing calibration: fuse heuristics and prevent false positives on passive alerts
+function calibrateResult(text, result, heuristicResult) {
+  // Ensure any URLs caught by heuristics appear in url_xray
+  if ((!Array.isArray(result.url_xray) || result.url_xray.length === 0) && heuristicResult.url_xray.length > 0) {
+    result.url_xray = heuristicResult.url_xray;
+  }
+
+  // Strip masked account numbers and NEFT/IMPS/UPI reference IDs before checking for callback phone numbers
+  const strippedForPhone = text
+    .replace(/\bA\/c\s*[X*\d]+/gi, '')
+    .replace(/\b(?:NEFT|IMPS|RTGS|UPI)\/[A-Z0-9]+/gi, '');
+
+  const hasUrl = (result.url_xray && result.url_xray.length > 0) || /(https?:\/\/|www\.|\.[a-z]{2,}\/)/i.test(text);
+  const hasPhone = /(?:\+?\d[\d\s-]{8,}\d)/.test(strippedForPhone);
+  const hasActionDemand = /\b(otp|pin|cvv|password|kyc|suspend|suspended|blocked|verify|click|link|install|apk|update now|call|customer care|claim|refund|prize|airdrop|challan|penalty)\b/i.test(text);
+
+  // If deterministic heuristics found a high-confidence threat (e.g., dynamic DNS or UPI PIN), enforce floor
+  if (heuristicResult.risk_score >= 85 && result.risk_score < heuristicResult.risk_score) {
+    result.risk_score = heuristicResult.risk_score;
+    result.verdict = 'HIGH-RISK SCAM';
+  }
+
+  // If message has NO URL, NO callback phone number, and NO action/credential demand, cap as SAFE
+  if (!hasUrl && !hasPhone && !hasActionDemand && result.risk_score > 20) {
+    result.risk_score = 10;
+    result.verdict = 'SAFE';
+    result.highlights = [];
+    result.summary = 'Passive informational notification with no URLs, callback numbers, or credential/action requests. No phishing attack vector present.';
+  }
+
+  return result;
+}
+
 // API: Get Global Stats
 app.get('/api/stats', (req, res) => {
   try {
@@ -70,21 +103,26 @@ app.get('/api/stats', (req, res) => {
   }
 });
 
-// API: Scan text / URL with Gemini + Heuristic Fallback
+// API: Scan text / URL with Gemini + Heuristic Hybrid Calibration
 app.post('/api/scan', async (req, res) => {
   const { text } = req.body;
   if (!text || typeof text !== 'string' || text.trim() === '') {
     return res.status(400).json({ error: 'Input text is required for analysis.' });
   }
 
+  const heuristicResult = runHeuristicScan(text);
   let result = null;
   let usedGemini = false;
 
-  // Try Gemini AI if available
   if (ai && process.env.GEMINI_API_KEY) {
     try {
-      const prompt = `You are PhishLens AI, an advanced cybersecurity forensic scanner and threat intelligence engine.
-Analyze the following suspicious message or URL for phishing, social engineering, credential harvesting, fake invoices, malicious URLs, and brand impersonation.
+      const prompt = `You are PhishLens AI, an objective cybersecurity forensic scanner and threat intelligence engine.
+Evaluate the following message or URL to determine whether it is benign/legitimate or a phishing, smishing, or social-engineering threat.
+
+CALIBRATION & FALSE-POSITIVE RULES:
+- Legitimate transactional alerts (bank credit/debit SMS, NEFT/IMPS/UPI confirmations, order receipts) routinely include masked account numbers (e.g., XXXXXXXX4528), bank signatures, and clearing/UTR reference IDs. Do NOT classify standard transactional metadata as "Authority Impersonation" or "False Urgency" on its own.
+- A phishing/smishing attack requires an actionable attack vector: a suspicious URL/domain, a callback phone number, a request to share an OTP/PIN/CVV/KYC details, or pressure to click, install, or pay immediately.
+- If a message is a passive notification with NO URLs, NO callback phone numbers, and NO call to action requesting user input or payment, classify it as SAFE with a risk_score between 0 and 15 and an empty highlights array.
 
 Message / URL:
 """
@@ -95,7 +133,7 @@ Return a JSON object (strictly valid JSON, no markdown code blocks outside JSON 
 {
   "risk_score": <integer between 0 and 100>,
   "verdict": "<SAFE or SUSPICIOUS or HIGH-RISK SCAM>",
-  "summary": "<concise professional executive summary of threats detected>",
+  "summary": "<concise professional executive summary of findings>",
   "highlights": [
     {
       "exact_substring": "<exact text fragment from message that is suspicious>",
@@ -124,7 +162,7 @@ Return a JSON object (strictly valid JSON, no markdown code blocks outside JSON 
       const responseText = response.text;
       const parsed = JSON.parse(responseText);
       if (parsed && typeof parsed.risk_score === 'number') {
-        result = parsed;
+        result = calibrateResult(text, parsed, heuristicResult);
         usedGemini = true;
       }
     } catch (err) {
@@ -132,12 +170,10 @@ Return a JSON object (strictly valid JSON, no markdown code blocks outside JSON 
     }
   }
 
-  // Fallback to heuristic scan if Gemini failed or key not present
   if (!result) {
-    result = runHeuristicScan(text);
+    result = heuristicResult;
   }
 
-  // Save scan to database
   try {
     const stmt = db.prepare(`
       INSERT INTO scans (input_text, risk_score, verdict, summary, raw_response)
@@ -196,7 +232,6 @@ app.post('/api/blitz/submit', (req, res) => {
 
     incrementMeta('blitz_runs', 1);
 
-    // Return updated leaderboard
     const lbStmt = db.prepare(`
       SELECT handle, score, accuracy, created_at
       FROM leaderboard
@@ -229,4 +264,3 @@ app.get('/api/leaderboard', (req, res) => {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`PhishLens AI server running at http://0.0.0.0:${PORT}`);
 });
-
