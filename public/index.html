@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PhishLens AI — Cybersecurity Forensic Scanner & Phish Blitz</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            dark: {
+              900: '#070b19',
+              800: '#0f172a',
+              700: '#1e293b',
+              600: '#334155',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @keyframes pulse-slow {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .animate-pulse-slow {
+      animation: pulse-slow 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    .glow-cyan {
+      box-shadow: 0 0 25px rgba(6, 182, 212, 0.25);
+    }
+    .glow-emerald {
+      box-shadow: 0 0 25px rgba(16, 185, 129, 0.25);
+    }
+    .glow-crimson {
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-dark-900 text-slate-100 min-h-screen flex flex-col font-sans selection:bg-cyan-500 selection:text-white">
+
+  <!-- Header / Nav -->
+  <header class="bg-dark-800/90 backdrop-blur border-b border-slate-800 sticky top-0 z-50">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-emerald-500 flex items-center justify-center shadow-lg glow-cyan">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg tracking-tight bg-gradient-to-r from-cyan-400 to-emerald-400 bg-clip-text text-transparent">PhishLens AI</h1>
+          <p class="text-xs text-slate-400">Autonomous Cyber Forensics & Threat Engine</p>
+        </div>
+      </div>
+      <!-- Global Stats Ticker -->
+      <div class="hidden sm:flex items-center space-x-4 text-xs bg-dark-700/60 px-3 py-1.5 rounded-full border border-slate-700">
+        <div><span id="stat-scans" class="font-bold text-cyan-400">1,428</span> Scans</div>
+        <div class="text-slate-600">|</div>
+        <div><span id="stat-blocked" class="font-bold text-emerald-400">912</span> Blocked</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6 pb-24">
+
+    <!-- Tab 1: Scanner View -->
+    <section id="view-scanner" class="space-y-6">
+      <div class="bg-dark-800 rounded-2xl p-5 border border-slate-800 glow-cyan">
+        <h2 class="text-xl font-bold mb-2 flex items-center space-x-2">
+          <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+          <span>Forensic Threat Scanner</span>
+        </h2>
+        <p class="text-sm text-slate-400 mb-4">Paste any suspicious SMS, email, job offer, invoice, or URL below to run instantaneous neural & heuristic X-Ray analysis.</p>
+        
+        <!-- Input Form -->
+        <div class="space-y-3">
+          <textarea id="scan-input" rows="4" class="w-full bg-dark-900 border border-slate-700 rounded-xl p-3 text-sm focus:outline-none focus:border-cyan-500 transition text-slate-200 placeholder-slate-500" placeholder="e.g. USPS Alert: Package US92819 cannot be delivered due to unpaid $2.15 customs fee..."></textarea>
+          
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <!-- Quick Sample Buttons -->
+            <div class="flex flex-wrap gap-1.5">
+              <span class="text-xs text-slate-500 self-center mr-1">Samples:</span>
+              <button onclick="loadSample(1)" class="text-xs bg-dark-700 hover:bg-dark-600 text-cyan-300 px-2.5 py-1 rounded-lg border border-slate-700 transition">USPS Scam</button>
+              <button onclick="loadSample(2)" class="text-xs bg-dark-700 hover:bg-dark-600 text-emerald-300 px-2.5 py-1 rounded-lg border border-slate-700 transition">Google 2FA</button>
+              <button onclick="loadSample(3)" class="text-xs bg-dark-700 hover:bg-dark-600 text-cyan-300 px-2.5 py-1 rounded-lg border border-slate-700 transition">HDFC KYC</button>
+              <button onclick="loadSample(4)" class="text-xs bg-dark-700 hover:bg-dark-600 text-cyan-300 px-2.5 py-1 rounded-lg border border-slate-700 transition">Telegram Job</button>
+            </div>
+
+            <button onclick="runScan()" id="scan-btn" class="bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-medium px-6 py-2.5 rounded-xl text-sm shadow-lg transition flex items-center space-x-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+              <span>Analyze Threat</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scanning Loading State -->
+      <div id="scan-loading" class="hidden bg-dark-800 rounded-2xl p-8 border border-slate-800 text-center space-y-4">
+        <div class="w-12 h-12 mx-auto rounded-full border-4 border-cyan-500 border-t-transparent animate-spin"></div>
+        <div class="text-sm font-medium text-cyan-400">Running Deep Neural & Heuristic Forensic Inspection...</div>
+      </div>
+
+      <!-- Scan Results Card -->
+      <div id="scan-result" class="hidden space-y-6">
+        <!-- Verdict Banner -->
+        <div id="verdict-banner" class="bg-dark-800 rounded-2xl p-5 border flex items-center justify-between">
+          <div class="flex items-center space-x-4">
+            <div id="verdict-icon" class="w-12 h-12 rounded-xl flex items-center justify-center font-bold text-xl"></div>
+            <div>
+              <div class="text-xs text-slate-400 uppercase tracking-wider">Forensic Verdict</div>
+              <div id="verdict-text" class="text-xl font-extrabold tracking-tight"></div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-slate-400">Risk Score</div>
+            <div id="risk-score-val" class="text-2xl font-black"></div>
+          </div>
+        </div>
+
+        <!-- Summary & Highlights Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Executive Summary -->
+          <div class="bg-dark-800 rounded-2xl p-5 border border-slate-800 space-y-3">
+            <h3 class="font-bold text-sm text-slate-300 flex items-center space-x-2">
+              <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+              <span>Executive Threat Summary</span>
+            </h3>
+            <p id="result-summary" class="text-sm text-slate-300 leading-relaxed"></p>
+            <div class="text-xs text-slate-500 pt-2 border-t border-slate-800 flex items-center justify-between">
+              <span>Engine: <span id="result-engine" class="text-cyan-400 font-medium"></span></span>
+              <span>Timestamp: Just now</span>
+            </div>
+          </div>
+
+          <!-- Red Flag Triggers -->
+          <div class="bg-dark-800 rounded-2xl p-5 border border-slate-800 space-y-3">
+            <h3 class="font-bold text-sm text-slate-300 flex items-center space-x-2">
+              <svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+              <span>Detected Red Flags</span>
+            </h3>
+            <div id="highlights-container" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- URL X-Ray Table -->
+        <div class="bg-dark-800 rounded-2xl p-5 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-sm text-slate-300 flex items-center space-x-2">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path></svg>
+            <span>URL X-Ray & Domain Forensics</span>
+          </h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-dark-900 text-slate-400 uppercase">
+                <tr>
+                  <th class="p-2.5 rounded-l-lg">URL / Hostname</th>
+                  <th class="p-2.5">Status</th>
+                  <th class="p-2.5 rounded-r-lg">Forensic Assessment</th>
+                </tr>
+              </thead>
+              <tbody id="url-xray-tbody" class="divide-y divide-slate-800">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: 60s Blitz Game View -->
+    <section id="view-blitz" class="hidden space-y-6">
+      <div class="bg-dark-800 rounded-2xl p-5 border border-slate-800">
+        <!-- Game Header / Stats -->
+        <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+          <div>
+            <h2 class="text-xl font-bold flex items-center space-x-2">
+              <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+              <span>60s Phish Blitz</span>
+            </h2>
+            <p class="text-xs text-slate-400">Classify incoming messages as Legit or Phish as fast as you can!</p>
+          </div>
+          <div class="flex items-center space-x-3">
+            <div class="bg-dark-900 px-3 py-1.5 rounded-xl border border-slate-700 text-center">
+              <div class="text-[10px] text-slate-400 uppercase">Time</div>
+              <div id="blitz-timer" class="text-lg font-black text-amber-400">60</div>
+            </div>
+            <div class="bg-dark-900 px-3 py-1.5 rounded-xl border border-slate-700 text-center">
+              <div class="text-[10px] text-slate-400 uppercase">Score</div>
+              <div id="blitz-score" class="text-lg font-black text-cyan-400">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Start Screen -->
+        <div id="blitz-start-screen" class="py-12 text-center space-y-6">
+          <div class="max-w-md mx-auto space-y-3">
+            <div class="w-16 h-16 mx-auto bg-gradient-to-tr from-amber-500 to-red-500 rounded-2xl flex items-center justify-center shadow-lg glow-emerald">
+              <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+            </div>
+            <h3 class="text-xl font-bold">Ready for the Cyber Challenge?</h3>
+            <p class="text-sm text-slate-400">You have 60 seconds to evaluate 20 realistic mobile messages. Spot the phishing scams, dodge the traps, and claim your spot on the Leaderboard!</p>
+          </div>
+          <button onclick="startBlitzGame()" class="bg-gradient-to-r from-amber-500 to-red-600 hover:from-amber-400 hover:to-red-500 text-white font-bold px-8 py-3 rounded-xl shadow-lg transition">
+            Start 60s Blitz
+          </button>
+        </div>
+
+        <!-- Active Game Arena -->
+        <div id="blitz-game-arena" class="hidden pt-6 space-y-6">
+          <!-- Card Counter & Streak -->
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <div>Card <span id="blitz-card-idx" class="font-bold text-slate-200">1</span> of <span id="blitz-total-cards">20</span></div>
+            <div>Streak: <span id="blitz-streak" class="font-bold text-emerald-400">0x</span></div>
+          </div>
+
+          <!-- Scenario Card -->
+          <div class="bg-dark-900 rounded-2xl p-6 border border-slate-700 space-y-4 relative overflow-hidden">
+            <div class="flex items-center justify-between">
+              <span id="card-sender" class="text-xs font-bold px-2.5 py-1 rounded-md bg-dark-700 text-cyan-300 border border-slate-600"></span>
+              <span id="card-category" class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-slate-800 text-slate-400"></span>
+            </div>
+            <p id="card-message" class="text-base text-slate-100 font-medium leading-relaxed"></p>
+            
+            <!-- Immediate Feedback Banner (Hidden by default) -->
+            <div id="card-feedback" class="hidden p-3 rounded-xl text-xs space-y-1">
+              <div id="feedback-verdict" class="font-bold"></div>
+              <div id="feedback-reason" class="text-slate-300"></div>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div id="blitz-action-buttons" class="grid grid-cols-2 gap-4">
+            <button onclick="answerBlitz(0)" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-4 rounded-xl shadow-lg transition flex items-center justify-center space-x-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+              <span>LEGIT</span>
+            </button>
+            <button onclick="answerBlitz(1)" class="bg-red-600 hover:bg-red-500 text-white font-bold py-4 rounded-xl shadow-lg transition flex items-center justify-center space-x-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+              <span>PHISH / SCAM</span>
+            </button>
+          </div>
+
+          <button id="next-card-btn" onclick="nextBlitzCard()" class="hidden w-full bg-dark-700 hover:bg-dark-600 text-slate-200 font-bold py-3 rounded-xl border border-slate-600 transition">
+            Next Scenario →
+          </button>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="blitz-gameover-screen" class="hidden py-8 text-center space-y-6">
+          <div class="max-w-md mx-auto space-y-3">
+            <h3 class="text-2xl font-black bg-gradient-to-r from-amber-400 to-red-400 bg-clip-text text-transparent">Blitz Complete!</h3>
+            <div class="grid grid-cols-2 gap-4 py-4">
+              <div class="bg-dark-900 p-4 rounded-xl border border-slate-700">
+                <div class="text-xs text-slate-400">Final Score</div>
+                <div id="final-score" class="text-3xl font-black text-cyan-400">0</div>
+              </div>
+              <div class="bg-dark-900 p-4 rounded-xl border border-slate-700">
+                <div class="text-xs text-slate-400">Accuracy</div>
+                <div id="final-accuracy" class="text-3xl font-black text-emerald-400">0%</div>
+              </div>
+            </div>
+
+            <!-- Handle Submission Form -->
+            <div class="space-y-3 pt-2">
+              <input type="text" id="player-handle" maxlength="30" placeholder="Enter your Cyber Handle (e.g. CyberNinja)" class="w-full bg-dark-900 border border-slate-700 rounded-xl p-3 text-sm text-center text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500">
+              <button onclick="submitScore()" class="w-full bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg transition">
+                Submit Score to Leaderboard
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Leaderboard View -->
+    <section id="view-leaderboard" class="hidden space-y-6">
+      <div class="bg-dark-800 rounded-2xl p-5 border border-slate-800 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-bold flex items-center space-x-2">
+              <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+              <span>Cyber Defender Hall of Fame</span>
+            </h2>
+            <p class="text-xs text-slate-400">Top security analysts and phish blitz champions worldwide.</p>
+          </div>
+          <button onclick="loadLeaderboard()" class="text-xs bg-dark-700 hover:bg-dark-600 text-cyan-300 px-3 py-2 rounded-xl border border-slate-700 transition flex items-center space-x-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+
+        <!-- Leaderboard Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-dark-900 text-slate-400 uppercase">
+              <tr>
+                <th class="p-3 rounded-l-lg">Rank</th>
+                <th class="p-3">Defender Handle</th>
+                <th class="p-3 text-right">Score</th>
+                <th class="p-3 text-right rounded-r-lg">Accuracy</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-tbody" class="divide-y divide-slate-800">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="bg-dark-800/95 backdrop-blur border-t border-slate-800 fixed bottom-0 left-0 right-0 z-50">
+    <div class="max-w-4xl mx-auto px-4 py-2 flex justify-around">
+      <button onclick="switchTab('scanner')" id="nav-scanner" class="flex flex-col items-center space-y-1 text-cyan-400 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        <span class="text-[10px] font-medium">Scanner</span>
+      </button>
+      <button onclick="switchTab('blitz')" id="nav-blitz" class="flex flex-col items-center space-y-1 text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+        <span class="text-[10px] font-medium">60s Blitz</span>
+      </button>
+      <button onclick="switchTab('leaderboard')" id="nav-leaderboard" class="flex flex-col items-center space-y-1 text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+        <span class="text-[10px] font-medium">Leaderboard</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Client JavaScript Logic -->
+  <script>
+    // Sample texts for scanner
+    const samples = {
+      1: "USPS Alert: Package US92819 cannot be delivered due to incomplete street address and unpaid $2.15 customs fee. Update within 12h: http://usps-redelivery-portal.vip/track",
+      2: "G-829104 is your Google verification code. Never share your code with anyone. Google employees will never call or message to ask for this code.",
+      3: "URGENT: Your HDFC NetBanking is blocked due to non-submission of Mandatory PAN KYC. Submit documents immediately at http://hdfc-kyc-verify-portal.net to avoid penalty.",
+      4: "Amazon HR Team: We have part-time remote product review positions! Earn $300-$800 daily working 25 mins from home. Add manager on Telegram: @AmazonRecruit2026"
+    };
+
+    function loadSample(id) {
+      document.getElementById('scan-input').value = samples[id] || '';
+    }
+
+    // Tab Navigation
+    function switchTab(tabName) {
+      ['scanner', 'blitz', 'leaderboard'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.add('hidden');
+        document.getElementById(`nav-${t}`).className = 'flex flex-col items-center space-y-1 text-slate-400 hover:text-slate-200 transition';
+      });
+      document.getElementById(`view-${tabName}`).classList.remove('hidden');
+      document.getElementById(`nav-${tabName}`).className = 'flex flex-col items-center space-y-1 text-cyan-400 transition';
+
+      if (tabName === 'leaderboard') {
+        loadLeaderboard();
+      }
+    }
+
+    // Fetch Global Stats on load
+    async function fetchStats() {
+      try {
+        const res = await fetch('/api/stats');
+        const data = await res.json();
+        if (data) {
+          document.getElementById('stat-scans').textContent = data.total_scans.toLocaleString();
+          document.getElementById('stat-blocked').textContent = data.threats_blocked.toLocaleString();
+        }
+      } catch (err) {
+        console.error('Failed to fetch stats:', err);
+      }
+    }
+    fetchStats();
+
+    // Run Scanner
+    async function runScan() {
+      const text = document.getElementById('scan-input').value.trim();
+      if (!text) {
+        alert('Please enter a message or URL to analyze.');
+        return;
+      }
+
+      document.getElementById('scan-loading').classList.remove('hidden');
+      document.getElementById('scan-result').classList.add('hidden');
+      document.getElementById('scan-btn').disabled = true;
+
+      try {
+        const res = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
+        });
+        const data = await res.json();
+
+        if (data.error) {
+          alert(data.error);
+          return;
+        }
+
+        renderScanResult(data);
+        fetchStats();
+      } catch (err) {
+        alert('Scan failed: ' + err.message);
+      } finally {
+        document.getElementById('scan-loading').classList.add('hidden');
+        document.getElementById('scan-btn').disabled = false;
+      }
+    }
+
+    function renderScanResult(data) {
+      const resultDiv = document.getElementById('scan-result');
+      resultDiv.classList.remove('hidden');
+
+      const banner = document.getElementById('verdict-banner');
+      const icon = document.getElementById('verdict-icon');
+      const verdictText = document.getElementById('verdict-text');
+      const riskVal = document.getElementById('risk-score-val');
+
+      riskVal.textContent = `${data.risk_score}/100`;
+      verdictText.textContent = data.verdict;
+
+      if (data.verdict === 'HIGH-RISK SCAM') {
+        banner.className = 'bg-red-950/40 rounded-2xl p-5 border border-red-800/80 flex items-center justify-between glow-crimson';
+        icon.className = 'w-12 h-12 rounded-xl bg-red-600/20 text-red-400 flex items-center justify-center font-bold text-xl border border-red-600/30';
+        icon.innerHTML = '🚨';
+        riskVal.className = 'text-2xl font-black text-red-400';
+        verdictText.className = 'text-xl font-extrabold tracking-tight text-red-400';
+      } else if (data.verdict === 'SUSPICIOUS') {
+        banner.className = 'bg-amber-950/40 rounded-2xl p-5 border border-amber-800/80 flex items-center justify-between';
+        icon.className = 'w-12 h-12 rounded-xl bg-amber-600/20 text-amber-400 flex items-center justify-center font-bold text-xl border border-amber-600/30';
+        icon.innerHTML = '⚠️';
+        riskVal.className = 'text-2xl font-black text-amber-400';
+        verdictText.className = 'text-xl font-extrabold tracking-tight text-amber-400';
+      } else {
+        banner.className = 'bg-emerald-950/40 rounded-2xl p-5 border border-emerald-800/80 flex items-center justify-between glow-emerald';
+        icon.className = 'w-12 h-12 rounded-xl bg-emerald-600/20 text-emerald-400 flex items-center justify-center font-bold text-xl border border-emerald-600/30';
+        icon.innerHTML = '🛡️';
+        riskVal.className = 'text-2xl font-black text-emerald-400';
+        verdictText.className = 'text-xl font-extrabold tracking-tight text-emerald-400';
+      }
+
+      document.getElementById('result-summary').textContent = data.summary;
+      document.getElementById('result-engine').textContent = data.engine || 'Heuristics Engine';
+
+      // Render Highlights
+      const highlightsContainer = document.getElementById('highlights-container');
+      highlightsContainer.innerHTML = '';
+      if (data.highlights && data.highlights.length > 0) {
+        data.highlights.forEach(h => {
+          const item = document.createElement('div');
+          item.className = 'bg-dark-900 p-3 rounded-xl border border-slate-700 space-y-1';
+          item.innerHTML = `
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-red-400">"${h.exact_substring}"</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-950 text-red-300 border border-red-800">${h.trigger}</span>
+            </div>
+            <p class="text-xs text-slate-300">${h.explanation}</p>
+          `;
+          highlightsContainer.appendChild(item);
+        });
+      } else {
+        highlightsContainer.innerHTML = '<div class="text-xs text-slate-500 italic p-2">No specific red flags detected.</div>';
+      }
+
+      // Render URL X-Ray Table
+      const xrayTbody = document.getElementById('url-xray-tbody');
+      xrayTbody.innerHTML = '';
+      if (data.url_xray && data.url_xray.length > 0) {
+        data.url_xray.forEach(x => {
+          const tr = document.createElement('tr');
+          let statusBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800">SAFE</span>';
+          if (x.status === 'MALICIOUS') {
+            statusBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-950 text-red-300 border border-red-800">MALICIOUS</span>';
+          } else if (x.status === 'SUSPICIOUS') {
+            statusBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950 text-amber-300 border border-amber-800">SUSPICIOUS</span>';
+          }
+
+          tr.innerHTML = `
+            <td class="p-2.5 font-mono text-cyan-300 break-all">${x.url}</td>
+            <td class="p-2.5">${statusBadge}</td>
+            <td class="p-2.5 text-slate-300">${x.reason}</td>
+          `;
+          xrayTbody.appendChild(tr);
+        });
+      } else {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td colspan="3" class="p-3 text-center text-slate-500 italic">No URLs or domains detected in input text.</td>';
+        xrayTbody.appendChild(tr);
+      }
+    }
+
+    // 60s Blitz Game State
+    let blitzCards = [];
+    let currentBlitzIdx = 0;
+    let blitzScore = 0;
+    let blitzStreak = 0;
+    let correctAnswersCount = 0;
+    let blitzTimer = null;
+    let timeLeft = 60;
+    let gameActive = false;
+
+    async function startBlitzGame() {
+      try {
+        const res = await fetch('/api/blitz/cards');
+        blitzCards = await res.json();
+        if (!blitzCards || blitzCards.length === 0) {
+          alert('Failed to load blitz cards.');
+          return;
+        }
+
+        currentBlitzIdx = 0;
+        blitzScore = 0;
+        blitzStreak = 0;
+        correctAnswersCount = 0;
+        timeLeft = 60;
+        gameActive = true;
+
+        document.getElementById('blitz-start-screen').classList.add('hidden');
+        document.getElementById('blitz-gameover-screen').classList.add('hidden');
+        document.getElementById('blitz-game-arena').classList.remove('hidden');
+
+        document.getElementById('blitz-score').textContent = blitzScore;
+        document.getElementById('blitz-streak').textContent = `${blitzStreak}x`;
+        document.getElementById('blitz-timer').textContent = timeLeft;
+        document.getElementById('blitz-total-cards').textContent = blitzCards.length;
+
+        renderCurrentBlitzCard();
+
+        if (blitzTimer) clearInterval(blitzTimer);
+        blitzTimer = setInterval(() => {
+          timeLeft--;
+          document.getElementById('blitz-timer').textContent = timeLeft;
+          if (timeLeft <= 0) {
+            endBlitzGame();
+          }
+        }, 1000);
+      } catch (err) {
+        alert('Could not start game: ' + err.message);
+      }
+    }
+
+    function renderCurrentBlitzCard() {
+      if (currentBlitzIdx >= blitzCards.length) {
+        currentBlitzIdx = 0; // loop round if needed
+      }
+      const card = blitzCards[currentBlitzIdx];
+      document.getElementById('blitz-card-idx').textContent = currentBlitzIdx + 1;
+      document.getElementById('card-sender').textContent = card.sender;
+      document.getElementById('card-category').textContent = card.category;
+      document.getElementById('card-message').textContent = card.message;
+
+      // Hide feedback and next button, show action buttons
+      document.getElementById('card-feedback').classList.add('hidden');
+      document.getElementById('blitz-action-buttons').classList.remove('hidden');
+      document.getElementById('next-card-btn').classList.add('hidden');
+    }
+
+    function answerBlitz(userChoice) {
+      if (!gameActive) return;
+      const card = blitzCards[currentBlitzIdx];
+      const isCorrect = (userChoice === card.is_scam);
+
+      const feedbackDiv = document.getElementById('card-feedback');
+      const feedbackVerdict = document.getElementById('feedback-verdict');
+      const feedbackReason = document.getElementById('feedback-reason');
+
+      feedbackDiv.classList.remove('hidden');
+      document.getElementById('blitz-action-buttons').classList.add('hidden');
+      document.getElementById('next-card-btn').classList.remove('hidden');
+
+      if (isCorrect) {
+        correctAnswersCount++;
+        blitzStreak++;
+        const points = 100 + (blitzStreak * 10);
+        blitzScore += points;
+        feedbackDiv.className = 'p-3 rounded-xl text-xs space-y-1 bg-emerald-950/60 border border-emerald-800 text-emerald-200';
+        feedbackVerdict.textContent = `✓ Correct! (+${points} pts)`;
+      } else {
+        blitzStreak = 0;
+        blitzScore = Math.max(0, blitzScore - 50);
+        feedbackDiv.className = 'p-3 rounded-xl text-xs space-y-1 bg-red-950/60 border border-red-800 text-red-200';
+        feedbackVerdict.textContent = `✗ Incorrect! (Correct: ${card.is_scam ? 'PHISH / SCAM' : 'LEGIT'})`;
+      }
+      feedbackReason.textContent = card.explanation;
+
+      document.getElementById('blitz-score').textContent = blitzScore;
+      document.getElementById('blitz-streak').textContent = `${blitzStreak}x`;
+    }
+
+    function nextBlitzCard() {
+      currentBlitzIdx++;
+      if (currentBlitzIdx >= blitzCards.length || timeLeft <= 0) {
+        endBlitzGame();
+      } else {
+        renderCurrentBlitzCard();
+      }
+    }
+
+    function endBlitzGame() {
+      gameActive = false;
+      if (blitzTimer) clearInterval(blitzTimer);
+
+      document.getElementById('blitz-game-arena').classList.add('hidden');
+      document.getElementById('blitz-gameover-screen').classList.remove('hidden');
+
+      document.getElementById('final-score').textContent = blitzScore;
+      const totalAnswered = currentBlitzIdx || 1;
+      const accuracy = Math.round((correctAnswersCount / totalAnswered) * 100);
+      document.getElementById('final-accuracy').textContent = `${accuracy}%`;
+    }
+
+    async function submitScore() {
+      const handle = document.getElementById('player-handle').value.trim() || 'CyberDefender';
+      const score = blitzScore;
+      const accuracy = parseFloat(document.getElementById('final-accuracy').textContent) || 0;
+
+      try {
+        const res = await fetch('/api/blitz/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ handle, score, accuracy })
+        });
+        const data = await res.json();
+        if (data.success) {
+          switchTab('leaderboard');
+        } else {
+          alert('Failed to submit score');
+        }
+      } catch (err) {
+        alert('Error submitting score: ' + err.message);
+      }
+    }
+
+    // Load Leaderboard
+    async function loadLeaderboard() {
+      try {
+        const res = await fetch('/api/leaderboard');
+        const list = await res.json();
+        const tbody = document.getElementById('leaderboard-tbody');
+        tbody.innerHTML = '';
+
+        if (!list || list.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-500 italic">No leaderboard records yet. Be the first!</td></tr>';
+          return;
+        }
+
+        list.forEach((row, idx) => {
+          const tr = document.createElement('tr');
+          let rankBadge = `<span class="font-mono text-slate-400">#${idx + 1}</span>`;
+          if (idx === 0) rankBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950 text-amber-300 border border-amber-800">👑 #1</span>';
+          if (idx === 1) rankBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">🥈 #2</span>';
+          if (idx === 2) rankBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-900/40 text-amber-600 border border-amber-900">🥉 #3</span>';
+
+          tr.innerHTML = `
+            <td class="p-3">${rankBadge}</td>
+            <td class="p-3 font-medium text-slate-200">${row.handle}</td>
+            <td class="p-3 text-right font-black text-cyan-400">${row.score.toLocaleString()}</td>
+            <td class="p-3 text-right font-bold text-emerald-400">${row.accuracy}%</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        console.error('Failed to load leaderboard:', err);
+      }
+    }
+  </script>
+</body>
+</html>

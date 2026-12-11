@@ -1,0 +1,23 @@
+{
+  "name": "phishlens-ai",
+  "version": "1.0.0",
+  "description": "Mobile-first cybersecurity forensic scanner and phish blitz game",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "keywords": [
+    "cybersecurity",
+    "phishing",
+    "forensics",
+    "gemini",
+    "sqlite"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@google/genai": "^3.9.0",
+    "express": "^4.21.2"
+  }
+}
