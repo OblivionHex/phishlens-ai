@@ -9,8 +9,58 @@ const { runHeuristicScan } = require('./heuristics');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(express.json());
+// Trust Embarko's reverse proxy so req.ip reflects each visitor's real IP
+app.set('trust proxy', 1);
+
+app.use(express.json({ limit: '32kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Lightweight in-memory per-IP rate limiter
+function createRateLimiter({ windowMs, maxRequests, message }) {
+  const hits = new Map();
+
+  const cleanup = setInterval(() => {
+    const now = Date.now();
+    for (const [ip, record] of hits.entries()) {
+      if (now > record.resetAt) {
+        hits.delete(ip);
+      }
+    }
+  }, windowMs);
+  cleanup.unref();
+
+  return (req, res, next) => {
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    const record = hits.get(ip);
+
+    if (!record || now > record.resetAt) {
+      hits.set(ip, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+
+    if (record.count >= maxRequests) {
+      const retryAfterSec = Math.ceil((record.resetAt - now) / 1000);
+      res.set('Retry-After', String(retryAfterSec));
+      return res.status(429).json({ error: message });
+    }
+
+    record.count += 1;
+    return next();
+  };
+}
+
+const scanLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  maxRequests: 15,
+  message: 'Rate limit reached (15 scans per 15 minutes). Please wait a few minutes and try again.'
+});
+
+const blitzSubmitLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  maxRequests: 10,
+  message: 'Too many score submissions. Please wait a few minutes before submitting again.'
+});
 
 // Ensure data directory exists
 const dataDir = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -60,12 +110,10 @@ function incrementMeta(key, amount = 1) {
 
 // Post-processing calibration: fuse heuristics and prevent false positives on passive alerts
 function calibrateResult(text, result, heuristicResult) {
-  // Ensure any URLs caught by heuristics appear in url_xray
   if ((!Array.isArray(result.url_xray) || result.url_xray.length === 0) && heuristicResult.url_xray.length > 0) {
     result.url_xray = heuristicResult.url_xray;
   }
 
-  // Strip masked account numbers and NEFT/IMPS/UPI reference IDs before checking for callback phone numbers
   const strippedForPhone = text
     .replace(/\bA\/c\s*[X*\d]+/gi, '')
     .replace(/\b(?:NEFT|IMPS|RTGS|UPI)\/[A-Z0-9]+/gi, '');
@@ -74,13 +122,11 @@ function calibrateResult(text, result, heuristicResult) {
   const hasPhone = /(?:\+?\d[\d\s-]{8,}\d)/.test(strippedForPhone);
   const hasActionDemand = /\b(otp|pin|cvv|password|kyc|suspend|suspended|blocked|verify|click|link|install|apk|update now|call|customer care|claim|refund|prize|airdrop|challan|penalty)\b/i.test(text);
 
-  // If deterministic heuristics found a high-confidence threat (e.g., dynamic DNS or UPI PIN), enforce floor
   if (heuristicResult.risk_score >= 85 && result.risk_score < heuristicResult.risk_score) {
     result.risk_score = heuristicResult.risk_score;
     result.verdict = 'HIGH-RISK SCAM';
   }
 
-  // If message has NO URL, NO callback phone number, and NO action/credential demand, cap as SAFE
   if (!hasUrl && !hasPhone && !hasActionDemand && result.risk_score > 20) {
     result.risk_score = 10;
     result.verdict = 'SAFE';
@@ -104,10 +150,13 @@ app.get('/api/stats', (req, res) => {
 });
 
 // API: Scan text / URL with Gemini + Heuristic Hybrid Calibration
-app.post('/api/scan', async (req, res) => {
+app.post('/api/scan', scanLimiter, async (req, res) => {
   const { text } = req.body;
   if (!text || typeof text !== 'string' || text.trim() === '') {
     return res.status(400).json({ error: 'Input text is required for analysis.' });
+  }
+  if (text.length > 4000) {
+    return res.status(400).json({ error: 'Input text must be 4,000 characters or fewer.' });
   }
 
   const heuristicResult = runHeuristicScan(text);
@@ -213,7 +262,7 @@ app.get('/api/blitz/cards', (req, res) => {
 });
 
 // API: Submit Blitz Score to Leaderboard
-app.post('/api/blitz/submit', (req, res) => {
+app.post('/api/blitz/submit', blitzSubmitLimiter, (req, res) => {
   const { handle, score, accuracy } = req.body;
   if (!handle || score === undefined || accuracy === undefined) {
     return res.status(400).json({ error: 'Handle, score, and accuracy are required.' });
