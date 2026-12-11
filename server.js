@@ -3,11 +3,15 @@ const express = require('express');
 const { DatabaseSync } = require('node:sqlite');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { GoogleGenAI } = require('@google/genai');
 const { runHeuristicScan } = require('./heuristics');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+const DISCLAIMER_TEXT =
+  'Informational estimate only. PhishLens AI is an educational tool and may not detect all threats—verify links independently and do not submit real OTPs, passwords, or sensitive personal data.';
 
 // Trust Embarko's reverse proxy so req.ip reflects each visitor's real IP
 app.set('trust proxy', 1);
@@ -223,17 +227,19 @@ Return a JSON object (strictly valid JSON, no markdown code blocks outside JSON 
     result = heuristicResult;
   }
 
+  // Store only a SHA-256 fingerprint instead of raw user input to protect visitor privacy
   try {
+    const inputHash = crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
     const stmt = db.prepare(`
       INSERT INTO scans (input_text, risk_score, verdict, summary, raw_response)
       VALUES (?, ?, ?, ?, ?)
     `);
     stmt.run(
-      text,
+      `[REDACTED:sha256-${inputHash}]`,
       result.risk_score,
       result.verdict,
       result.summary,
-      JSON.stringify(result)
+      JSON.stringify({ risk_score: result.risk_score, verdict: result.verdict })
     );
 
     incrementMeta('total_scans', 1);
@@ -246,7 +252,8 @@ Return a JSON object (strictly valid JSON, no markdown code blocks outside JSON 
 
   res.json({
     ...result,
-    engine: usedGemini ? 'Gemini 2.5 Flash + Heuristics' : 'Deterministic Heuristics Engine'
+    engine: usedGemini ? 'Gemini 2.5 Flash + Heuristics' : 'Deterministic Heuristics Engine',
+    disclaimer: DISCLAIMER_TEXT
   });
 });
 

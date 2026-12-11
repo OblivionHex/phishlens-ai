@@ -48,3 +48,7 @@ phishlens-ai/
 
 └── .embarko-base      # Live deployment version tracker
 
+
+## Disclaimer
+
+PhishLens AI is an independent educational and research project demonstrating hybrid AI and heuristic phishing analysis. Verdicts and risk scores are informational estimates only and do not constitute guaranteed security, legal, or financial advice. Do not submit real OTPs, passwords, PINs, or sensitive personal data.
