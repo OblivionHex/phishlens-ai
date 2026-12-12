@@ -428,19 +428,19 @@
       if (data.verdict === 'HIGH-RISK SCAM') {
         banner.className = 'bg-red-950/40 rounded-2xl p-5 border border-red-800/80 flex items-center justify-between glow-crimson';
         icon.className = 'w-12 h-12 rounded-xl bg-red-600/20 text-red-400 flex items-center justify-center font-bold text-xl border border-red-600/30';
-        icon.innerHTML = 'ðŸš¨';
+        icon.innerHTML = '🚨';
         riskVal.className = 'text-2xl font-black text-red-400';
         verdictText.className = 'text-xl font-extrabold tracking-tight text-red-400';
       } else if (data.verdict === 'SUSPICIOUS') {
         banner.className = 'bg-amber-950/40 rounded-2xl p-5 border border-amber-800/80 flex items-center justify-between';
         icon.className = 'w-12 h-12 rounded-xl bg-amber-600/20 text-amber-400 flex items-center justify-center font-bold text-xl border border-amber-600/30';
-        icon.innerHTML = 'âš ï¸';
+        icon.innerHTML = '⚠️';
         riskVal.className = 'text-2xl font-black text-amber-400';
         verdictText.className = 'text-xl font-extrabold tracking-tight text-amber-400';
       } else {
         banner.className = 'bg-emerald-950/40 rounded-2xl p-5 border border-emerald-800/80 flex items-center justify-between glow-emerald';
         icon.className = 'w-12 h-12 rounded-xl bg-emerald-600/20 text-emerald-400 flex items-center justify-center font-bold text-xl border border-emerald-600/30';
-        icon.innerHTML = 'ðŸ›¡ï¸';
+        icon.innerHTML = '🛡️';
         riskVal.className = 'text-2xl font-black text-emerald-400';
         verdictText.className = 'text-xl font-extrabold tracking-tight text-emerald-400';
       }
@@ -580,12 +580,12 @@
         const points = 100 + (blitzStreak * 10);
         blitzScore += points;
         feedbackDiv.className = 'p-3 rounded-xl text-xs space-y-1 bg-emerald-950/60 border border-emerald-800 text-emerald-200';
-        feedbackVerdict.textContent = `âœ“ Correct! (+${points} pts)`;
+        feedbackVerdict.textContent = `✓ Correct! (+${points} pts)`;
       } else {
         blitzStreak = 0;
         blitzScore = Math.max(0, blitzScore - 50);
         feedbackDiv.className = 'p-3 rounded-xl text-xs space-y-1 bg-red-950/60 border border-red-800 text-red-200';
-        feedbackVerdict.textContent = `âœ— Incorrect! (Correct: ${card.is_scam ? 'PHISH / SCAM' : 'LEGIT'})`;
+        feedbackVerdict.textContent = `✗ Incorrect! (Correct: ${card.is_scam ? 'PHISH / SCAM' : 'LEGIT'})`;
       }
       feedbackReason.textContent = card.explanation;
 
@@ -653,9 +653,9 @@
         list.forEach((row, idx) => {
           const tr = document.createElement('tr');
           let rankBadge = `<span class="font-mono text-slate-400">#${idx + 1}</span>`;
-          if (idx === 0) rankBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950 text-amber-300 border border-amber-800">ðŸ‘‘ #1</span>';
-          if (idx === 1) rankBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">ðŸ¥ˆ #2</span>';
-          if (idx === 2) rankBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-900/40 text-amber-600 border border-amber-900">ðŸ¥‰ #3</span>';
+          if (idx === 0) rankBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950 text-amber-300 border border-amber-800">👑 #1</span>';
+          if (idx === 1) rankBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">🥈 #2</span>';
+          if (idx === 2) rankBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-900/40 text-amber-600 border border-amber-900">🥉 #3</span>';
 
           tr.innerHTML = `
             <td class="p-3">${rankBadge}</td>
